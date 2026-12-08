@@ -1,0 +1,10 @@
+{
+    "name": "UiLabTests",
+    "references": ["UnityEngine.TestRunner","UnityEditor.TestRunner","UiCapture","UnityEngine.UI","Unity.TextMeshPro","Unity.RenderPipelines.Universal.Runtime","Unity.RenderPipelines.Core.Runtime"],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "overrideReferences": true,
+    "precompiledReferences": ["nunit.framework.dll"],
+    "autoReferenced": false,
+    "defineConstraints": ["UNITY_INCLUDE_TESTS"]
+}

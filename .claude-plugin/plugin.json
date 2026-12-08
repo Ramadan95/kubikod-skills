@@ -1,0 +1,23 @@
+{
+  "name": "kubikod-game-skills",
+  "version": "1.0.0",
+  "description": "Навыки ИИ-агента для разработки игры на Unity и Blender по 6 этапам: герой, враги, локация, анимации и бой, интерфейс-эффекты-звук, босс и игра целиком.",
+  "author": {
+    "name": "Куб и Код"
+  },
+  "homepage": "https://github.com/Ramadan95/kubikod-skills",
+  "repository": "https://github.com/Ramadan95/kubikod-skills",
+  "license": "MIT",
+  "keywords": [
+    "gamedev",
+    "unity",
+    "blender",
+    "arpg",
+    "3d-character",
+    "animation",
+    "vfx",
+    "audio",
+    "ui",
+    "russian"
+  ]
+}

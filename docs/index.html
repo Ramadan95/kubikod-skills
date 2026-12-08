@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Навыки ИИ-агента для разработки игр - Куб и Код</title>
+<meta name="description" content="24 навыков для Claude Code и других агентов: герой, враги, локация, анимации и бой, интерфейс, эффекты, звук, сборка.">
+<style>
+:root{--bg:#0f1115;--panel:#171a21;--line:#262b36;--text:#e6e8ee;--dim:#9aa3b2;--acc:#e0a44a;--acc2:#2c3342}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+.wrap{max-width:1180px;margin:0 auto;padding:40px 20px 64px}
+header h1{font-size:34px;line-height:1.2;margin:0 0 10px}
+header p{color:var(--dim);max-width:760px;margin:0 0 18px}
+.install{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin:8px 0 8px}
+.install b{display:block;margin-bottom:6px}
+pre{margin:0;white-space:pre-wrap;word-break:break-all;font:14px/1.45 ui-monospace,Consolas,"Cascadia Mono",monospace;color:#f3d6a6}
+.links{display:flex;gap:10px;flex-wrap:wrap;margin:16px 0 0}
+section{margin-top:44px}
+h2{font-size:22px;margin:0 0 4px}
+.note{color:var(--dim);margin:0 0 16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
+.tile{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;display:flex;flex-direction:column}
+.tile h3{margin:0 0 2px;font-size:17px}
+.tile code{color:var(--dim);font:13px ui-monospace,Consolas,monospace}
+.tile p{flex:1;margin:10px 0 14px;color:#cfd4de;font-size:14.5px}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+.btn{display:inline-block;padding:8px 12px;border-radius:8px;background:var(--acc);color:#1a1205;text-decoration:none;font-weight:600;font-size:14px}
+.btn:hover{filter:brightness(1.08)}
+.btn.ghost{background:var(--acc2);color:var(--text)}
+footer{margin-top:56px;color:var(--dim);font-size:14px;border-top:1px solid var(--line);padding-top:18px}
+footer a{color:var(--text)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<h1>Навыки ИИ-агента для разработки игр</h1>
+<p>24 навыков, по которым мы делаем игры на Unity и Blender с ИИ-агентами: от рисунка героя до проверенной сборки. Каждый навык - папка с SKILL.md, справками и скриптами. Работают в Claude Code и в других агентах, которые понимают SKILL.md.</p>
+<div class="install"><b>Claude Code, все навыки одной командой</b>
+<pre>claude plugin marketplace add Ramadan95/kubikod-skills &amp;&amp; claude plugin install kubikod-game-skills@kubikod-skills</pre></div>
+<div class="install"><b>Или скачай zip и распакуй в папку навыков</b>
+<pre>Windows: %USERPROFILE%\.claude\skills\    macOS и Linux: ~/.claude/skills/</pre></div>
+<div class="links">
+<a class="btn" href="https://github.com/Ramadan95/kubikod-skills/raw/main/dist/kubikod-skills-all.zip">Скачать все навыки .zip</a>
+<a class="btn ghost" href="https://github.com/Ramadan95/kubikod-skills">Репозиторий на GitHub</a>
+</div>
+</header>
+<section><h2>С чего начать</h2><p class="note">Карта всех этапов: какие навыки читать, в каком порядке и как принимать работу.</p>
+<div class="grid"><article class="tile">
+<h3>Карта разработки игры</h3><code>game-dev-map</code>
+<p>Карта 6 этапов разработки игры на Unity: какие навыки читать на каждом этапе, что сдать и как принимать.</p>
+<div class="btns"><a class="btn" href="https://github.com/Ramadan95/kubikod-skills/raw/main/dist/game-dev-map.zip">Скачать .zip</a>
+<a class="btn ghost" href="https://github.com/Ramadan95/kubikod-skills/tree/main/skills/game-dev-map">Подробнее</a></div></article></div></section>
+<section><h2>Этап 1. Герой</h2><p class="note">От рисунка героя до 3D-модели со своим скелетом: чистый референс, детали, тело, сборка, кости.</p>
+<div class="grid"><article class="tile">
+<h3>Чистый референс героя</h3><code>character-reference</code>
+<p>Из рисунка героя делает чистый лист для 3D: разбор брака, главный вид в A-позе, виды сзади, сбоку и без плаща.</p>
+<div class="btns"><a class="btn" href="https://github.com/Ramadan95/kubikod-skills/raw/main/dist/character-reference.zip">Скачать .zip</a>
+<a class="btn ghost" href="https://github.com/Ramadan95/kubikod-skills/tree/main/skills/character-reference">Подробнее</a></div></article><article class="tile">
+<h3>Детали героя картинками</h3><code>game-character-parts</code>
+<p>Режет референс героя на детали: одежда, тело, волосы, броня - каждая вещь в видах спереди, сбоку и сзади, с описью слотов.</p>
+<div class="btns"><a class="btn" href="https://github.com/Ramadan95/kubikod-skills/raw/main/dist/game-character-parts.zip">Скачать .zip</a>
+<a class="btn ghost" href="https://github.com/Ramadan95/kubikod-skills/tree/main/skills/game-character-parts">Подробнее</a></div></article><article class="tile">
+<h3>Тело героя в Blender</h3><code>character-body</code>
+<p>Собирает базовое тело героя по видам фигуры и портретам в фоновом Blender с MPFB: узнаваемое лицо, открытые кисти, готово к скелету.</p>
+<div class="btns"><a class="btn" href="https://github.com/Ramadan95/kubikod-skills/raw/main/dist/character-body.zip">Скачать .zip</a>
+<a class="btn ghost" href="https://github.com/Ramadan95/kubikod-skills/tree/main/skills/character-body">Подробнее</a></div></article><article class="tile">
+<h3>Детали руками в Blender</h3><code>parts-by-hand</code>
+<p>Строит тело и сменные детали (броню, наручи, ткань, волосы, оружие) кодом в Blender по картинкам и размерам, без генератора.</p>
+<div class="btns"><a class="btn" href="https://github.com/Ramadan95/kubikod-skills/raw/main/dist/parts-by-hand.zip">Скачать .zip</a>
+<a class="btn ghost" href="https://github.com/Ramadan95/kubikod-skills/tree/main/skills/parts-by-hand">Подробнее</a></div></article><article class="tile">
+<h3>Разбор готовой модели</h3><code>existing-character-parts</code>
+<p>Принимает чужую модель или комплект GLB/FBX, делает опись и разбирает на отдельные именованные детали.</p>
+<div class="btns"><a class="btn" href="https://github.com/Ramadan95/kubikod-skills/raw/main/dist/existing-character-parts.zip">Скачать .zip</a>
+<a class="btn ghost" href="https://github.com/Ramadan95/kubikod-skills/tree/main/skills/existing-character-parts">Подробнее</a></div></article><article class="tile">
+<h3>Детали из 3D-генератора</h3><code>generated-character-parts</code>
+<p>Принимает детали героя из 3D-генераторов (Hunyuan 3D, Tripo и подобных), чистит меш и облегчает с сохранением текстур.</p>
+<div class="btns"><a class="btn" href="https://github.com/Ramadan95/kubikod-skills/raw/main/dist/generated-character-parts.zip">Скачать .zip</a>
+<a class="btn ghost" href="https://github.com/Ramadan95/kubikod-skills/tree/main/skills/generated-character-parts">Подробнее</a></div></article><article class="tile">
+<h3>Сборка героя</h3><code>character-assembly</code>
+<p>Собирает героя из тела и деталей до проверенной модели перед скелетом: посадка брони по меткам тела, слои, ткань, подмышка, LOD.</p>
+<div class="btns"><a class="btn" href="https://github.com/Ramadan95/kubikod-skills/raw/main/dist/character-assembly.zip">Скачать .zip</a>
+<a class="btn ghost" href="https://github.com/Ramadan95/kubikod-skills/tree/main/skills/character-assembly">Подробнее</a></div></article><article class="tile">
+<h3>Свой скелет и веса</h3><code>character-rig</code>
+<p>Ставит свой скелет и веса героя в Blender без Mixamo и авторигов и выводит в Unity как Humanoid или Generic.</p>
+<div class="btns"><a class="btn" href="https://github.com/Ramadan95/kubikod-skills/raw/main/dist/character-rig.zip">Скачать .zip</a>
+<a class="btn ghost" href="https://github.com/Ramadan95/kubikod-skills/tree/main/skills/character-rig">Подробнее</a></div></article><article class="tile">
+<h3>Готовность к движению</h3><code>character-motion</code>
+<p>Как строить персонажа так, чтобы он двигался: деление брони у суставов, точки вращения, нахлёсты, зазоры, бюджет треугольников.</p>
+<div class="btns"><a class="btn" href="https://github.com/Ramadan95/kubikod-skills/raw/main/dist/character-motion.zip">Скачать .zip</a>
+<a class="btn ghost" href="https://github.com/Ramadan95/kubikod-skills/tree/main/skills/character-motion">Подробнее</a></div></article><article class="tile">
+<h3>Свет, цвет и материалы героя</h3><code>character-look</code>
+<p>Свет, цвет и материалы 3D-персонажа: текстура без нарисованного света, кожа, глаза, ткань и металл, сверка цвета с рисунком числами.</p>
+<div class="btns"><a class="btn" href="https://github.com/Ramadan95/kubikod-skills/raw/main/dist/character-look.zip">Скачать .zip</a>
+<a class="btn ghost" href="https://github.com/Ramadan95/kubikod-skills/tree/main/skills/character-look">Подробнее</a></div></article></div></section>
+<section><h2>Этап 2. Враги</h2><p class="note">Состав врагов и боссов, читаемость с игровой камеры; люди идут путём героя, звери и монстры - своим.</p>
+<div class="grid"><article class="tile">
+<h3>Враги и боссы</h3><code>enemies-and-bosses</code>
+<p>Враги и боссы изометрической ARPG: роли, элита, боссы с фазами, читаемость с игровой камеры, дешёвая толпа и приёмка листом «ряд».</p>
+<div class="btns"><a class="btn" href="https://github.com/Ramadan95/kubikod-skills/raw/main/dist/enemies-and-bosses.zip">Скачать .zip</a>
+<a class="btn ghost" href="https://github.com/Ramadan95/kubikod-skills/tree/main/skills/enemies-and-bosses">Подробнее</a></div></article><article class="tile">
+<h3>Тело существа</h3><code>creature-body</code>
+<p>Тело существа с нечеловеческой анатомией - зверь на 4 лапах, паук, крылатые, змей - в Blender и свой скелет Generic для Unity.</p>
+<div class="btns"><a class="btn" href="https://github.com/Ramadan95/kubikod-skills/raw/main/dist/creature-body.zip">Скачать .zip</a>
+<a class="btn ghost" href="https://github.com/Ramadan95/kubikod-skills/tree/main/skills/creature-body">Подробнее</a></div></article></div></section>
+<section><h2>Этап 3. Локация</h2><p class="note">План уровня, модульный набор, сборка в Unity, свет и вид сцены.</p>
+<div class="grid"><article class="tile">
+<h3>План уровня</h3><code>game-level-design</code>
+<p>Превращает задачу уровня в проверяемый план: маршруты, бои, проходимость, - и применяет одобренный план в сцене (навык на английском).</p>
+<div class="btns"><a class="btn" href="https://github.com/Ramadan95/kubikod-skills/raw/main/dist/game-level-design.zip">Скачать .zip</a>
+<a class="btn ghost" href="https://github.com/Ramadan95/kubikod-skills/tree/main/skills/game-level-design">Подробнее</a></div></article><article class="tile">
+<h3>Модульный набор локации</h3><code>location-kit</code>
+<p>Модульный набор локации тёмной изометрической ARPG: модули на сетке 4 м, постройка кодом в Blender, сборка в Unity с NavMesh, свет и туман.</p>
+<div class="btns"><a class="btn" href="https://github.com/Ramadan95/kubikod-skills/raw/main/dist/location-kit.zip">Скачать .zip</a>
+<a class="btn ghost" href="https://github.com/Ramadan95/kubikod-skills/tree/main/skills/location-kit">Подробнее</a></div></article><article class="tile">
+<h3>Вид сцены</h3><code>unity-scene-composition</code>
+<p>Доводит вид собранной сцены Unity: кадр игровой камеры, иерархия форм, плотность, цвет, свет и «посадка» предметов (навык на английском).</p>
+<div class="btns"><a class="btn" href="https://github.com/Ramadan95/kubikod-skills/raw/main/dist/unity-scene-composition.zip">Скачать .zip</a>
+<a class="btn ghost" href="https://github.com/Ramadan95/kubikod-skills/tree/main/skills/unity-scene-composition">Подробнее</a></div></article></div></section>
+<section><h2>Этап 4. Анимации и бой</h2><p class="note">Свои клипы в Blender, подключение в Unity и бой с весом удара.</p>
+<div class="grid"><article class="tile">
+<h3>Игровые анимации в Blender</h3><code>blender-game-animation</code>
+<p>Свои игровые клипы героя и врагов в Blender кодом, без Mixamo: стойка, ходьба, бег, рывок, комбо, умения, удар, смерть, с самопроверкой числами.</p>
+<div class="btns"><a class="btn" href="https://github.com/Ramadan95/kubikod-skills/raw/main/dist/blender-game-animation.zip">Скачать .zip</a>
+<a class="btn ghost" href="https://github.com/Ramadan95/kubikod-skills/tree/main/skills/blender-game-animation">Подробнее</a></div></article><article class="tile">
+<h3>Анимации в Unity</h3><code>game-animation-integration</code>
+<p>Подключает клипы к движению и бою в Unity: импорт по clips.json, Animator для ARPG, root motion, события удара и шагов, проверка в batchmode.</p>
+<div class="btns"><a class="btn" href="https://github.com/Ramadan95/kubikod-skills/raw/main/dist/game-animation-integration.zip">Скачать .zip</a>
+<a class="btn ghost" href="https://github.com/Ramadan95/kubikod-skills/tree/main/skills/game-animation-integration">Подробнее</a></div></article><article class="tile">
+<h3>Бой ARPG</h3><code>game-combat</code>
+<p>Бой изометрической ARPG на Unity: управление, удар по кадрам, отклик попадания, умения, ИИ врагов, урон и лут, босс по фазам, приёмка ботом.</p>
+<div class="btns"><a class="btn" href="https://github.com/Ramadan95/kubikod-skills/raw/main/dist/game-combat.zip">Скачать .zip</a>
+<a class="btn ghost" href="https://github.com/Ramadan95/kubikod-skills/tree/main/skills/game-combat">Подробнее</a></div></article></div></section>
+<section><h2>Этап 5. Интерфейс, эффекты, звук</h2><p class="note">HUD и меню, визуальные эффекты, звук и микс - с самопроверкой без окна.</p>
+<div class="grid"><article class="tile">
+<h3>Интерфейс игры</h3><code>game-ui-workflow</code>
+<p>HUD и меню тёмной ARPG на Unity: здоровье и ярость, панель умений, полоса босса, меню, шрифт с кириллицей, проверка снимками без окна.</p>
+<div class="btns"><a class="btn" href="https://github.com/Ramadan95/kubikod-skills/raw/main/dist/game-ui-workflow.zip">Скачать .zip</a>
+<a class="btn ghost" href="https://github.com/Ramadan95/kubikod-skills/tree/main/skills/game-ui-workflow">Подробнее</a></div></article><article class="tile">
+<h3>Визуальные эффекты</h3><code>game-vfx</code>
+<p>Эффекты изометрической ARPG на Unity URP: строение по времени и слоям, свои шейдеры и текстуры, след оружия, бюджет и съёмка «без / с».</p>
+<div class="btns"><a class="btn" href="https://github.com/Ramadan95/kubikod-skills/raw/main/dist/game-vfx.zip">Скачать .zip</a>
+<a class="btn ghost" href="https://github.com/Ramadan95/kubikod-skills/tree/main/skills/game-vfx">Подробнее</a></div></article><article class="tile">
+<h3>Звук игры</h3><code>game-audio-workflow</code>
+<p>Звук тёмной ARPG на Unity: карта звуков, тяжёлый удар слоями, микшер, звуки CC0 с описью лицензий и самопроверка файлом.</p>
+<div class="btns"><a class="btn" href="https://github.com/Ramadan95/kubikod-skills/raw/main/dist/game-audio-workflow.zip">Скачать .zip</a>
+<a class="btn ghost" href="https://github.com/Ramadan95/kubikod-skills/tree/main/skills/game-audio-workflow">Подробнее</a></div></article></div></section>
+<section><h2>Этап 6. Босс и игра целиком</h2><p class="note">Сборка, боты, запись и проверка всей игры. Босс - в навыках врагов и боя.</p>
+<div class="grid"><article class="tile">
+<h3>Сборка и проверка игры</h3><code>game-build-check</code>
+<p>Сборка Windows из командной строки, единые ключи запуска, боты, запись 2560×1440 без окна и автопроверки всей игры с отчётом этапа.</p>
+<div class="btns"><a class="btn" href="https://github.com/Ramadan95/kubikod-skills/raw/main/dist/game-build-check.zip">Скачать .zip</a>
+<a class="btn ghost" href="https://github.com/Ramadan95/kubikod-skills/tree/main/skills/game-build-check">Подробнее</a></div></article><article class="tile">
+<h3>Проверка вида в игре</h3><code>gameplay-visual-review</code>
+<p>Проверяет визуальную правку в самой игре: честное сравнение кадров, целевые проверки поведения и запись доказательств (навык на английском).</p>
+<div class="btns"><a class="btn" href="https://github.com/Ramadan95/kubikod-skills/raw/main/dist/gameplay-visual-review.zip">Скачать .zip</a>
+<a class="btn ghost" href="https://github.com/Ramadan95/kubikod-skills/tree/main/skills/gameplay-visual-review">Подробнее</a></div></article></div></section>
+<footer>
+Лицензия MIT; навыки на основе чужих открытых проектов несут их лицензию рядом.
+Канал: <a href="https://www.youtube.com/@kubikod_studio">YouTube @kubikod_studio</a> ·
+<a href="https://t.me/kubikod_studio">Telegram @kubikod_studio</a>
+</footer>
+</div>
+</body>
+</html>

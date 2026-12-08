@@ -1,0 +1,18 @@
+{
+    "name": "GameCheck.Editor",
+    "rootNamespace": "GameCheck.EditorTools",
+    "references": [
+        "GameCheck"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

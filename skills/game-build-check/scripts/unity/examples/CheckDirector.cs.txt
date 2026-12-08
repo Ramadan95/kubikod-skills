@@ -1,0 +1,87 @@
+// CheckDirector - бот пути игрока для сценариев menu, full и ключа -smoke (пример, проверен 08.12.2026
+// на временном URP-проекте Unity 6000.3.23f1: меню -> арена -> победа -> меню -> выход, GAME GATE PASS).
+// Положить в код игры (Assets/Scripts/Dev/CheckDirector.cs), места «ИГРА:» заменить своими классами.
+// Бой внутри уровня ведёт бот game-combat (BotRun) - директор только передаёт ему управление и ждёт итога.
+// Этапы, которые обязана отмечать сама игра (не директор):
+//   GameCheckLog.Stage("menu")          - главное меню показано и кнопки нажимаются (Start меню, если GameArgs.IsCheck)
+//   GameCheckLog.Stage("level_loaded")  - уровень загружен, герой стоит, камера смотрит (конец загрузки)
+//   GameCheckLog.Stage("death") / ("victory") - экран смерти / победы
+using System;
+using System.Collections;
+using GameCheck;
+using UnityEngine;
+
+public class CheckDirector : MonoBehaviour
+{
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    static void Boot()
+    {
+        if (GameArgs.Bot == null && !GameArgs.Smoke) return;
+        var go = new GameObject("_CheckDirector");
+        DontDestroyOnLoad(go);
+        go.AddComponent<CheckDirector>();
+    }
+
+    // ждём условие не дольше limit секунд игрового времени, иначе FAIL с причиной (не висим до таймаута)
+    IEnumerator WaitFor(Func<bool> cond, float limit, string fail)
+    {
+        float t0 = Time.time;
+        while (!cond())
+        {
+            if (Time.time - t0 > limit) { GameCheckLog.End("fail", fail); yield break; }
+            yield return null;
+        }
+    }
+
+    IEnumerator Start()
+    {
+        string bot = GameArgs.Bot ?? "full";          // -smoke без -bot = полный путь
+        yield return WaitFor(() => GameCheckLog.Reached("menu"), 20, "меню не появилось за 20 с");
+        if (GameCheckLog.Ended) yield break;
+        yield return new WaitForSeconds(0.5f);
+
+        if (bot == "menu")
+        {
+            // ИГРА: пройти настройки (открыть, сменить громкость/качество, закрыть) - кнопки свои
+            if (!UiPress.Click("Настройки")) { GameCheckLog.End("fail", "Настройки не нажались"); yield break; }
+            yield return new WaitForSeconds(0.5f);
+            if (!UiPress.Click("Назад")) { GameCheckLog.End("fail", "Назад не нажался"); yield break; }
+            yield return new WaitForSeconds(0.5f);
+            GameCheckLog.ExpectQuit();
+            if (!UiPress.Click("Выход")) GameCheckLog.End("fail", "Выход не нажался");
+            yield break;
+        }
+
+        if (!UiPress.Click("Играть")) { GameCheckLog.End("fail", "кнопка Играть не нажалась"); yield break; }
+        GameCheckLog.Stage("start_pressed");
+        yield return WaitFor(() => GameCheckLog.Reached("level_loaded"), 30, "уровень не загрузился за 30 с");
+        if (GameCheckLog.Ended) yield break;
+
+        GameCheckLog.Stage("fight");
+        if (GameArgs.Perf != null)
+        {
+            // ИГРА: для stress - дождаться, когда 40 врагов на экране сошлись с героем
+            yield return new WaitForSeconds(3f);
+            PerfProbe.Begin(GameArgs.Perf);
+            yield return new WaitForSeconds(20f);
+            PerfProbe.End();
+        }
+
+        // ИГРА: отдать управление боевому боту (game-combat) и ждать конца боя:
+        // BotRun.Begin(bot, GameArgs.Dodge);
+        yield return WaitFor(() => GameCheckLog.Reached("victory") || GameCheckLog.Reached("death"),
+                             GameArgs.Seconds - Time.time - 10, "бой не кончился ни победой, ни смертью");
+        if (GameCheckLog.Ended) yield break;
+
+        if (bot != "full") { yield return new WaitForSeconds(1f); GameCheckLog.End("pass"); yield break; }
+
+        // полный путь: из экрана победы/смерти в меню и выход кнопкой
+        yield return new WaitForSeconds(1f);
+        if (!UiPress.Click("В меню")) { GameCheckLog.End("fail", "кнопка В меню не нажалась"); yield break; }   // ИГРА: своя кнопка
+        yield return WaitFor(() => GameCheckLog.Reached("menu#2"), 20, "в меню не вернулись");
+        if (GameCheckLog.Ended) yield break;
+        yield return new WaitForSeconds(0.5f);
+        GameCheckLog.ExpectQuit();
+        if (!UiPress.Click("Выход")) GameCheckLog.End("fail", "Выход не нажался");
+    }
+}

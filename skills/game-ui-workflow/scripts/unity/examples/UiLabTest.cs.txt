@@ -1,0 +1,207 @@
+// Пример съёмки интерфейса (навык game-ui-workflow). Проверено 08.12.2026: Unity 6000.3.23f1 + URP 17.3.0, batchmode, PlayMode-тест.
+// Строит из кода сцену с изометрической камерой, HUD ARPG (шары, панель умений с перезарядкой, полоса босса с фазами,
+// мини-карта, цель), главное меню по центру и нарочно плохое меню (текст не влез, кнопка за краем, кнопка без навигации,
+// мелкий шрифт, наезд текстов), снимает каждое в 1920x1080, 2560x1440, 3440x1440.
+// Ожидаемо: ui_sheet.py даёт PASS на hud_combat и main_menu и FAIL на bad_menu.
+//
+// Чтобы использовать: переименовать в .cs, положить в Assets/Tests/ рядом с UiLabTests.asmdef (тоже без .txt);
+// шрифт с кириллицей (TTF, OFL) запечь в Assets/Resources/Fonts/<имя> SDF.asset (Editor/UiFontBake.cs) и вписать имя в FontName.
+// Запуск: Unity.exe -batchmode -projectPath <проект> -runTests -testPlatform PlayMode -testFilter UiShots
+//         -testResults <out>/results.xml -logFile <out>/unity.log      (переменная окружения UI_OUT - куда писать снимки)
+// В настоящей игре сцену НЕ строят кодом: тест грузит игровую сцену и открывает экраны кодом игры (см. references/capture.md).
+using System.Collections;
+using System.Collections.Generic;
+using NUnit.Framework;
+using TMPro;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
+using UnityEngine.TestTools;
+using UnityEngine.UI;
+using UiTools;
+
+public class UiShots
+{
+    const string FontName = "Fonts/PTSans-Bold SDF";
+    static readonly List<GameObject> made = new List<GameObject>();
+    static TMP_FontAsset font;
+    static Sprite disc;
+
+    static string Out => System.Environment.GetEnvironmentVariable("UI_OUT") ?? "UiShots";
+
+    static GameObject Root(string name) { var g = new GameObject(name); made.Add(g); return g; }
+    static void Clear() { foreach (var g in made) if (g != null) Object.Destroy(g); made.Clear(); }
+
+    static TMP_FontAsset Font()
+    {
+        // Запечённый шрифт с кириллицей (Editor/UiFontBake.cs): статический атлас, без догрузки и запасных шрифтов.
+        if (font == null) font = Resources.Load<TMP_FontAsset>(FontName);
+        Assert.IsNotNull(font, "нет шрифта Resources/" + FontName + " - запечь UiFontBake");
+        return font;
+    }
+
+    static Sprite Disc()
+    {
+        if (disc != null) return disc;
+        int n = 128; var t = new Texture2D(n, n, TextureFormat.RGBA32, false);
+        for (int y = 0; y < n; y++) for (int x = 0; x < n; x++)
+        {
+            float d = Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), new Vector2(n / 2f, n / 2f)) / (n / 2f);
+            t.SetPixel(x, y, new Color(1, 1, 1, Mathf.Clamp01((1f - d) * 40f)));
+        }
+        t.Apply();
+        disc = Sprite.Create(t, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f), 100);
+        return disc;
+    }
+
+    static Material Lit(Color c) { var m = new Material(Shader.Find("Universal Render Pipeline/Lit")); m.SetColor("_BaseColor", c); return m; }
+
+    static void World()
+    {
+        var floor = GameObject.CreatePrimitive(PrimitiveType.Plane); made.Add(floor);
+        floor.transform.localScale = Vector3.one * 4; floor.GetComponent<Renderer>().material = Lit(new Color(0.12f, 0.1f, 0.09f));
+        var hero = GameObject.CreatePrimitive(PrimitiveType.Capsule); made.Add(hero);
+        hero.transform.position = Vector3.up; hero.GetComponent<Renderer>().material = Lit(new Color(0.55f, 0.45f, 0.35f));
+        var sun = Root("Sun").AddComponent<Light>(); sun.type = LightType.Directional; sun.intensity = 1.2f;
+        sun.transform.rotation = Quaternion.Euler(50, 30, 0);
+        var cam = Root("GameCam").AddComponent<Camera>(); cam.tag = "MainCamera";
+        cam.fieldOfView = 35; cam.transform.rotation = Quaternion.Euler(55, 45, 0);
+        cam.transform.position = Vector3.up - cam.transform.forward * 18f;
+        cam.GetUniversalAdditionalCameraData().renderPostProcessing = true;
+        var vol = Root("Volume").AddComponent<Volume>(); vol.isGlobal = true;
+        var prof = ScriptableObject.CreateInstance<VolumeProfile>();
+        prof.Add<Bloom>(true).intensity.value = 1f;
+        prof.Add<Tonemapping>(true).mode.value = TonemappingMode.ACES;   // интерфейс не должен через это проходить
+        vol.sharedProfile = prof;
+    }
+
+    static Canvas NewCanvas(string name)
+    {
+        var go = Root(name); go.layer = 5;
+        var c = go.AddComponent<Canvas>(); c.renderMode = RenderMode.ScreenSpaceOverlay;
+        var sc = go.AddComponent<CanvasScaler>();
+        sc.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        sc.referenceResolution = new Vector2(2560, 1440);
+        sc.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight; sc.matchWidthOrHeight = 1f;   // по высоте: 21:9 не мельчит
+        go.AddComponent<GraphicRaycaster>();
+        return c;
+    }
+
+    static RectTransform Box(Transform parent, string name, Vector2 anchor, Vector2 pos, Vector2 size, Color? color = null, Sprite sprite = null)
+    {
+        var go = new GameObject(name, typeof(RectTransform)); go.layer = 5;
+        var rt = (RectTransform)go.transform; rt.SetParent(parent, false);
+        rt.anchorMin = rt.anchorMax = anchor; rt.pivot = anchor; rt.anchoredPosition = pos; rt.sizeDelta = size;
+        if (color.HasValue) { var im = go.AddComponent<Image>(); im.color = color.Value; im.sprite = sprite; im.raycastTarget = false; }
+        return rt;
+    }
+
+    static TextMeshProUGUI Label(Transform parent, string text, float size, Color color, TextAlignmentOptions align = TextAlignmentOptions.Center)
+    {
+        var go = new GameObject("Label", typeof(RectTransform)); go.layer = 5;
+        var rt = (RectTransform)go.transform; rt.SetParent(parent, false);
+        rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one; rt.offsetMin = rt.offsetMax = Vector2.zero;
+        var t = go.AddComponent<TextMeshProUGUI>(); t.font = Font(); t.text = text; t.fontSize = size; t.color = color;
+        t.alignment = align; t.raycastTarget = false; t.textWrappingMode = TextWrappingModes.NoWrap; t.overflowMode = TextOverflowModes.Overflow;
+        return t;
+    }
+
+    static Button Btn(Transform parent, string text, Vector2 pos, Vector2 size, Vector2? anchor = null)
+    {
+        var rt = Box(parent, "Btn_" + text, anchor ?? new Vector2(0.5f, 0.5f), pos, size, new Color(0.16f, 0.12f, 0.11f, 0.95f));
+        rt.GetComponent<Image>().raycastTarget = true;
+        var b = rt.gameObject.AddComponent<Button>();
+        Label(rt, text, 34, new Color(0.92f, 0.86f, 0.74f));
+        return b;
+    }
+
+    static void Orb(Transform hud, string name, float x, Color fill, float amount, string value)
+    {
+        var o = Box(hud, name, new Vector2(0.5f, 0f), new Vector2(x, 36), new Vector2(190, 190), new Color(0.05f, 0.04f, 0.04f, 0.9f), Disc());
+        var f = Box(o, "Fill", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(170, 170), fill, Disc()).GetComponent<Image>();
+        f.type = Image.Type.Filled; f.fillMethod = Image.FillMethod.Vertical; f.fillAmount = amount;
+        var v = Box(o, "Value", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(170, 44));
+        Label(v, value, 30, Color.white);
+    }
+
+    static void Slot(Transform bar, string key, float x, float size, Color icon, float cd, string secs, bool noFury = false)
+    {
+        var s = Box(bar, "Slot_" + key, new Vector2(0f, 0.5f), new Vector2(x, 12), new Vector2(size, size), new Color(0.08f, 0.07f, 0.06f, 1f));
+        var ic = Box(s, "Icon", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(size - 10, size - 10), noFury ? new Color(0.35f, 0.15f, 0.15f) : icon);
+        if (cd > 0)
+        {
+            var o = Box(s, "Cooldown", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(size - 10, size - 10), new Color(0, 0, 0, 0.62f), Disc()).GetComponent<Image>();
+            o.type = Image.Type.Filled; o.fillMethod = Image.FillMethod.Radial360; o.fillOrigin = 2; o.fillClockwise = false; o.fillAmount = cd;
+            var n = Box(s, "Secs", new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(size - 10, 40));
+            Label(n, secs, 32, Color.white);
+        }
+        // подпись клавиши - под слотом: в углу слота «ПКМ» наезжал на число перезарядки (поймал text_overlap)
+        var k = Box(s, "Key", new Vector2(0.5f, 0f), new Vector2(0, -2), new Vector2(64, 28), new Color(0.05f, 0.04f, 0.04f, 0.85f));
+        k.pivot = new Vector2(0.5f, 1f); k.anchoredPosition = new Vector2(0, -2);
+        Label(k, key, 20, new Color(0.66f, 0.61f, 0.54f), TextAlignmentOptions.Top);
+    }
+
+    [UnityTest]
+    public IEnumerator HudCombat()
+    {
+        World();
+        var hud = NewCanvas("HUD").transform;
+        Orb(hud, "HealthOrb", -520, new Color(0.62f, 0.06f, 0.05f), 0.7f, "1240");
+        Orb(hud, "FuryOrb", 520, new Color(0.85f, 0.38f, 0.05f), 0.45f, "45");
+        var bar = Box(hud, "SkillBar", new Vector2(0.5f, 0f), new Vector2(0, 40), new Vector2(616, 140), new Color(0.04f, 0.035f, 0.03f, 0.85f));
+        Slot(bar, "ЛКМ", 12, 96, new Color(0.7f, 0.55f, 0.35f), 0, "");
+        Slot(bar, "ПКМ", 122, 80, new Color(0.55f, 0.2f, 0.12f), 0.6f, "5");
+        Slot(bar, "1", 214, 80, new Color(0.65f, 0.35f, 0.1f), 0, "", noFury: true);
+        Slot(bar, "2", 306, 80, new Color(0.4f, 0.4f, 0.45f), 0.2f, "1");
+        Slot(bar, "3", 398, 80, new Color(0.5f, 0.15f, 0.3f), 0, "");
+        Slot(bar, "4", 500, 104, new Color(0.75f, 0.1f, 0.05f), 0.35f, "65%");
+        var xp = Box(hud, "XpBar", new Vector2(0.5f, 0f), new Vector2(0, 20), new Vector2(616, 10), new Color(0.1f, 0.09f, 0.08f, 0.9f));
+        Box(xp, "Fill", new Vector2(0f, 0.5f), Vector2.zero, new Vector2(370, 10), new Color(0.8f, 0.65f, 0.25f));
+        var boss = Box(hud, "BossBar", new Vector2(0.5f, 1f), new Vector2(0, -70), new Vector2(980, 64));
+        var bn = Box(boss, "Name", new Vector2(0.5f, 1f), Vector2.zero, new Vector2(980, 34)); Label(bn, "Страж склепа", 30, new Color(0.95f, 0.88f, 0.75f));
+        var bb = Box(boss, "Bar", new Vector2(0.5f, 0f), Vector2.zero, new Vector2(980, 24), new Color(0.08f, 0.02f, 0.02f, 0.95f));
+        Box(bb, "Fill", new Vector2(0f, 0.5f), Vector2.zero, new Vector2(980 * 0.58f, 24), new Color(0.7f, 0.08f, 0.06f));
+        Box(bb, "Phase66", new Vector2(0f, 0.5f), new Vector2(980 * 0.66f, 0), new Vector2(3, 24), new Color(1, 0.9f, 0.7f));
+        Box(bb, "Phase33", new Vector2(0f, 0.5f), new Vector2(980 * 0.33f, 0), new Vector2(3, 24), new Color(1, 0.9f, 0.7f));
+        Box(hud, "Minimap", new Vector2(1f, 1f), new Vector2(-40, -40), new Vector2(240, 240), new Color(0.05f, 0.05f, 0.06f, 0.55f), Disc());
+        var q = Box(hud, "Quest", new Vector2(0f, 1f), new Vector2(40, -40), new Vector2(460, 80));
+        Label(q, "Убить Стража склепа  0/1", 28, new Color(0.9f, 0.85f, 0.75f), TextAlignmentOptions.TopLeft);
+        Box(hud, "Probe", new Vector2(0f, 0.5f), new Vector2(40, 0), new Vector2(40, 40), new Color(0.5f, 0.5f, 0.5f, 1f));   // серый 128: проверка, что интерфейс не тонирован ACES
+        yield return null;
+
+        yield return UiCapture.Shot(new UiShotSettings { outDir = Out, screen = "hud_combat", kind = "hud",
+            blocks = new[] { "HealthOrb", "FuryOrb", "SkillBar", "XpBar", "BossBar", "Minimap", "Quest" } });
+        Clear();
+    }
+
+    static IEnumerator Menu(string screen, bool bad)
+    {
+        var c = NewCanvas("Menu").transform;
+        var bg = Box(c, "Bg", new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero, new Color(0.03f, 0.025f, 0.025f, 1f));
+        bg.anchorMin = Vector2.zero; bg.anchorMax = Vector2.one; bg.sizeDelta = Vector2.zero;
+        var title = Box(c, "Title", new Vector2(0.5f, 0.5f), new Vector2(0, 330), new Vector2(900, 120));
+        Label(title, "ПЕПЕЛ И СТАЛЬ", 96, new Color(0.85f, 0.2f, 0.12f));
+        var buttons = new List<Button>();
+        string[] names = { "Продолжить", "Новая игра", "Настройки", "Выход" };
+        for (int i = 0; i < names.Length; i++) buttons.Add(Btn(c, names[i], new Vector2(0, 120 - i * 104), new Vector2(460, 84)));
+        if (bad)
+        {
+            buttons.Add(Btn(c, "Начать совершенно новую игру прямо сейчас", new Vector2(0, -330), new Vector2(300, 84)));   // текст не влезет
+            buttons.Add(Btn(c, "Авторы", new Vector2(-60, -40), new Vector2(300, 84), new Vector2(0f, 0.5f)));             // за левым краем
+            var lost = Btn(c, "Достижения", new Vector2(600, -200), new Vector2(300, 84));
+            lost.navigation = new Navigation { mode = Navigation.Mode.None };                                             // геймпадом не дойти
+            var tiny = Box(c, "Hint", new Vector2(0.5f, 0f), new Vector2(0, 30), new Vector2(600, 30)); Label(tiny, "Версия 0.1, сборка для теста", 12, Color.gray);
+            var over = Box(c, "Subtitle", new Vector2(0.5f, 0.5f), new Vector2(40, 300), new Vector2(700, 60)); Label(over, "Тёмный путь", 48, Color.white);
+        }
+        var es = Root("EventSystem").AddComponent<EventSystem>();
+        es.firstSelectedGameObject = buttons[0].gameObject;
+        yield return null;
+        es.SetSelectedGameObject(buttons[0].gameObject);
+        yield return UiCapture.Shot(new UiShotSettings { outDir = Out, screen = screen, kind = "menu" });
+        Clear();
+    }
+
+    [UnityTest] public IEnumerator MainMenu() { yield return Menu("main_menu", false); }
+    [UnityTest] public IEnumerator BadMenu() { yield return Menu("bad_menu", true); }
+}

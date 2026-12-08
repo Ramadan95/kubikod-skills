@@ -1,0 +1,68 @@
+// Проверено 08.12.2026: Unity 6000.3.23f1, batchmode -nographics без -nosound, PlayMode-тест.
+// AudioTap пишет WAV, колонки молчат; SfxPlayer: 10 запусков в одном кадре -> 1 звук (интервал 30 мс).
+// Нужны asmdef: AudioKit (AudioTap, SfxEvent, SfxPlayer) и тестовая сборка со ссылками на AudioKit, UnityEngine.TestRunner, UnityEditor.TestRunner, nunit.framework.dll.
+using System.Collections;
+using System.IO;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.TestTools;
+
+public class AudioTapLabTest
+{
+    static AudioClip Hit(string name, float f0, int rate)
+    {
+        int n = (int)(rate * 0.35f);
+        var d = new float[n];
+        var rnd = new System.Random(name.GetHashCode());
+        for (int i = 0; i < n; i++)
+        {
+            float t = i / (float)rate;
+            float body = Mathf.Sin(2 * Mathf.PI * f0 * t * (1f - 0.4f * t)) * Mathf.Exp(-t * 14f);
+            float click = (float)(rnd.NextDouble() * 2 - 1) * Mathf.Exp(-t * 120f);
+            d[i] = 0.5f * body + 0.35f * click;
+        }
+        var c = AudioClip.Create(name, n, 1, rate, false);
+        c.SetData(d, 0);
+        return c;
+    }
+
+    [UnityTest]
+    public IEnumerator AudioTapRecords()
+    {
+        var cam = new GameObject("cam", typeof(Camera), typeof(AudioListener));
+        cam.transform.position = new Vector3(0, 14, -10);
+        int rate = AudioSettings.outputSampleRate;
+        AudioSettings.GetDSPBufferSize(out int bl, out int nb);
+        Debug.Log($"[Lab] outputSampleRate={rate} dsp={bl}x{nb} speaker={AudioSettings.speakerMode} driver={AudioSettings.driverCapabilities}");
+
+        var ev = ScriptableObject.CreateInstance<SfxEvent>();
+        ev.name = "axe_flesh";
+        ev.clips = new[] { Hit("a", 90, rate), Hit("b", 100, rate), Hit("c", 110, rate), Hit("d", 80, rate) };
+        ev.maxVoices = 4; ev.minIntervalMs = 30; ev.spatialBlend = 0f; ev.volumeDb = -18;
+        var player = new GameObject("sfx").AddComponent<SfxPlayer>();
+
+        string outDir = Path.Combine(Application.dataPath, "../../out");
+        string wav = Path.Combine(outDir, "tap.wav");
+        var tap = AudioTap.Begin(wav);
+        Assert.NotNull(tap);
+        yield return new WaitForSecondsRealtime(0.3f);
+
+        // 1) 12 ударов через 150 мс - метка "hit" и звук в одном кадре
+        for (int i = 0; i < 12; i++)
+        {
+            AudioTap.Mark("hit", i.ToString());
+            player.Play(ev, Vector3.zero);
+            yield return new WaitForSecondsRealtime(0.15f);
+        }
+        // 2) толпа: 10 запусков в одном кадре - должен пройти 1 (интервал 30 мс)
+        int ok = 0;
+        for (int i = 0; i < 10; i++) if (player.Play(ev, Vector3.zero)) ok++;
+        Debug.Log($"[Lab] burst same frame: played {ok}/10, rejected {player.Rejected}");
+        Assert.AreEqual(1, ok);
+        yield return new WaitForSecondsRealtime(0.8f);
+        AudioTap.End();
+        yield return null;
+        Assert.IsTrue(File.Exists(wav));
+        Debug.Log($"[Lab] wav bytes {new FileInfo(wav).Length}");
+    }
+}

@@ -1,0 +1,10 @@
+{
+    "name": "VfxLabTests",
+    "references": ["UnityEngine.TestRunner","UnityEditor.TestRunner","VfxCapture","VfxTrail","Unity.RenderPipelines.Universal.Runtime","Unity.RenderPipelines.Core.Runtime"],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "overrideReferences": true,
+    "precompiledReferences": ["nunit.framework.dll"],
+    "autoReferenced": false,
+    "defineConstraints": ["UNITY_INCLUDE_TESTS"]
+}

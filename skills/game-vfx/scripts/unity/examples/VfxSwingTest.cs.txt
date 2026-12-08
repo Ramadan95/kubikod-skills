@@ -1,0 +1,122 @@
+// Пример, проверенный 08.12.2026 (Unity 6000.3.23f1, URP 17.3.0, batchmode PlayMode): взмах топора -
+// лента BladeRibbon от гнёзд лезвия + дуга SlashArcMesh с маской slash_arc.png (FX_TEX - папка make_fx_textures.py).
+// Итог vfx_review.py --kind slash: PASS, перерисовка 0.04 экрана, герой не закрыт. Урок прогона: дуга позади героя
+// с камеры сверху почти не видна - плоскость дуги ставить на уровне груди и наклонять к камере, а не за спину.
+
+using System.Collections;
+using System.IO;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
+using UnityEngine.TestTools;
+using VfxTools;
+
+// Взмах топора: дуга-меш (SlashArcMesh + slash_arc.png) и лента от гнёзд лезвия (BladeRibbon).
+public class VfxSwing
+{
+    static Material Lit(Color c)
+    {
+        var m = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+        m.SetColor("_BaseColor", c);
+        return m;
+    }
+
+    static Material Additive(Texture2D tex, Color hdr)
+    {
+        var m = new Material(Shader.Find("Universal Render Pipeline/Particles/Unlit"));
+        m.SetFloat("_Surface", 1); m.SetFloat("_Blend", 2);
+        m.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha); m.SetFloat("_DstBlend", (float)BlendMode.One);
+        m.SetFloat("_ZWrite", 0); m.SetFloat("_Cull", 0);
+        m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+        m.renderQueue = 3000;
+        if (tex != null) m.SetTexture("_BaseMap", tex);
+        m.SetColor("_BaseColor", hdr);
+        return m;
+    }
+
+    static Texture2D LoadMask(string file)
+    {
+        var dir = System.Environment.GetEnvironmentVariable("FX_TEX");
+        if (string.IsNullOrEmpty(dir) || !File.Exists(Path.Combine(dir, file))) return null;
+        var t = new Texture2D(2, 2, TextureFormat.RGBA32, true, true);
+        t.LoadImage(File.ReadAllBytes(Path.Combine(dir, file)));
+        t.wrapMode = TextureWrapMode.Clamp;
+        // маска в оттенках серого: перенести яркость в альфу
+        var px = t.GetPixels32();
+        for (int i = 0; i < px.Length; i++) px[i].a = px[i].r;
+        t.SetPixels32(px); t.Apply(true);
+        return t;
+    }
+
+    [UnityTest]
+    public IEnumerator AxeSwing()
+    {
+        int hero = LayerMask.NameToLayer("Hero"), vfx = LayerMask.NameToLayer("VFX");
+        var floor = GameObject.CreatePrimitive(PrimitiveType.Plane);
+        floor.transform.localScale = Vector3.one * 3; floor.GetComponent<Renderer>().material = Lit(new Color(0.08f, 0.07f, 0.07f));
+        var body = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+        body.transform.position = Vector3.up; body.layer = hero; body.GetComponent<Renderer>().material = Lit(new Color(0.45f, 0.4f, 0.35f));
+        var sun = new GameObject("Sun").AddComponent<Light>(); sun.type = LightType.Directional; sun.intensity = 0.6f;
+        sun.transform.rotation = Quaternion.Euler(50, 30, 0);
+        var cam = new GameObject("GameCam").AddComponent<Camera>();
+        cam.fieldOfView = 35; cam.transform.rotation = Quaternion.Euler(55, 45, 0);
+        cam.transform.position = Vector3.up - cam.transform.forward * 12f;
+        cam.GetUniversalAdditionalCameraData().renderPostProcessing = true;
+        var vol = new GameObject("Volume").AddComponent<Volume>(); vol.isGlobal = true;
+        var prof = ScriptableObject.CreateInstance<VolumeProfile>();
+        var bloom = prof.Add<Bloom>(true); bloom.threshold.value = 1f; bloom.intensity.value = 1.2f;
+        prof.Add<Tonemapping>(true).mode.value = TonemappingMode.ACES;
+        vol.sharedProfile = prof;
+
+        // топор: шарнир у плеча, лезвие 0.8-1.5 м от оси
+        var pivot = new GameObject("AxePivot").transform; pivot.position = new Vector3(0, 1.2f, 0);
+        var blade = GameObject.CreatePrimitive(PrimitiveType.Cube); blade.layer = hero;
+        blade.transform.SetParent(pivot, false); blade.transform.localPosition = new Vector3(0, 0, 1.15f);
+        blade.transform.localScale = new Vector3(0.05f, 0.3f, 0.7f); blade.GetComponent<Renderer>().material = Lit(new Color(0.7f, 0.7f, 0.75f));
+        var baseS = new GameObject("BladeBase").transform; baseS.SetParent(pivot, false); baseS.localPosition = new Vector3(0, 0, 0.8f);
+        var tipS = new GameObject("BladeTip").transform; tipS.SetParent(pivot, false); tipS.localPosition = new Vector3(0, 0, 1.5f);
+
+        var ribbonGo = new GameObject("Ribbon"); ribbonGo.layer = vfx; ribbonGo.SetActive(false);
+        var ribbon = ribbonGo.AddComponent<BladeRibbon>();
+        ribbon.baseSocket = baseS; ribbon.tipSocket = tipS; ribbon.layer = vfx;
+        ribbon.material = Additive(null, new Color(2.5f, 1.2f, 0.5f, 1f));
+        ribbonGo.SetActive(true);
+
+        var arc = new GameObject("SlashArc"); arc.layer = vfx; arc.SetActive(false);
+        arc.AddComponent<MeshFilter>().sharedMesh = SlashArcMesh.Build(150f, 0.6f, 1.7f, 32, 0.4f);
+        var arcR = arc.AddComponent<MeshRenderer>(); arcR.sharedMaterial = Additive(LoadMask("slash_arc.png"), new Color(3f, 1.4f, 0.5f, 1f));
+        arc.transform.position = pivot.position; arc.transform.rotation = Quaternion.Euler(-8, 0, 0); // слегка наклонная плоскость
+        var mpb = new MaterialPropertyBlock();
+
+        var cap = VfxCapture.Begin(cam, new VfxCapture.Settings
+        {
+            outDir = Path.Combine(System.Environment.GetEnvironmentVariable("VFX_OUT") ?? "VfxShots", "swing"),
+            width = 640, height = 360, slow = 4, seconds = 0.7f, vfxLayers = 1 << vfx, heroLayers = 1 << hero,
+        });
+        float a0 = -80f, a1 = 80f;
+        pivot.rotation = Quaternion.Euler(0, a0, 0);
+        yield return new WaitForSeconds(0.1f);      // замах закончен, взмах начинается
+        ribbon.Begin();
+        float t = 0, swing = 0.12f;                 // активные кадры: 0.12 с на 160°
+        bool arcOn = false;
+        while (t < swing)
+        {
+            t += Time.deltaTime;
+            float u = Mathf.Clamp01(t / swing);
+            pivot.rotation = Quaternion.Euler(0, Mathf.Lerp(a0, a1, 1 - (1 - u) * (1 - u)), 0); // ease-out
+            if (!arcOn && u >= 0.35f) { arc.SetActive(true); arcOn = true; }                    // HitOn
+            yield return null;
+        }
+        ribbon.End();
+        float fade = 0;
+        while (!cap.Done)
+        {
+            fade += Time.deltaTime;
+            float k = Mathf.Clamp01(1 - fade / 0.18f);
+            mpb.SetColor("_BaseColor", new Color(3f, 1.4f, 0.5f, k * k));
+            arcR.SetPropertyBlock(mpb);
+            if (k <= 0) arc.SetActive(false);
+            yield return null;
+        }
+    }
+}

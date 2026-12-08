@@ -1,0 +1,105 @@
+// Пример, проверенный 08.12.2026 на Unity 6000.3.23f1 + URP 17.3.0 в batchmode (PlayMode-тест, без окна):
+// голая сцена, капсула-герой на слое Hero, искры-удар и вспышка света на слое VFX, Bloom + ACES.
+// Снимает два случая: slash (искры, 0.25x) и bad (яркий шар закрывает героя 0.5 с - vfx_review.py даёт FAIL).
+// Чтобы использовать: переименовать в .cs, положить в Assets/Tests/ рядом с VfxLabTests.asmdef (тоже без .txt),
+// в Project Settings > Tags and Layers завести слои Hero и VFX.
+// Запуск: Unity.exe -batchmode -projectPath <проект> -runTests -testPlatform PlayMode -testFilter VfxShots
+//         -testResults <out>/results.xml -logFile <out>/unity.log   (переменная окружения VFX_OUT - куда писать кадры)
+using System.Collections;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
+using UnityEngine.TestTools;
+using VfxTools;
+
+public class VfxShots
+{
+    static Material Lit(Color c)
+    {
+        var m = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+        m.SetColor("_BaseColor", c);
+        return m;
+    }
+
+    static Material Additive()
+    {
+        var m = new Material(Shader.Find("Universal Render Pipeline/Particles/Unlit"));
+        m.SetFloat("_Surface", 1); m.SetFloat("_Blend", 2);
+        m.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha); m.SetFloat("_DstBlend", (float)BlendMode.One);
+        m.SetFloat("_ZWrite", 0);
+        m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+        m.renderQueue = 3000;
+        return m;
+    }
+
+    [UnityTest]
+    public IEnumerator Slash()
+    {
+        int hero = LayerMask.NameToLayer("Hero"), vfx = LayerMask.NameToLayer("VFX");
+        Assert.That(hero, Is.GreaterThan(0)); Assert.That(vfx, Is.GreaterThan(0));
+
+        var floor = GameObject.CreatePrimitive(PrimitiveType.Plane);
+        floor.transform.localScale = Vector3.one * 3; floor.GetComponent<Renderer>().material = Lit(new Color(0.08f, 0.07f, 0.07f));
+        var body = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+        body.transform.position = Vector3.up; body.layer = hero; body.GetComponent<Renderer>().material = Lit(new Color(0.45f, 0.4f, 0.35f));
+        var sun = new GameObject("Sun").AddComponent<Light>(); sun.type = LightType.Directional; sun.intensity = 0.6f;
+        sun.transform.rotation = Quaternion.Euler(50, 30, 0);
+
+        var cam = new GameObject("GameCam").AddComponent<Camera>();
+        cam.fieldOfView = 35; cam.transform.rotation = Quaternion.Euler(55, 45, 0);
+        cam.transform.position = Vector3.up - cam.transform.forward * 16f;
+        var cd = cam.GetUniversalAdditionalCameraData(); cd.renderPostProcessing = true;
+
+        var vol = new GameObject("Volume").AddComponent<Volume>(); vol.isGlobal = true;
+        var prof = ScriptableObject.CreateInstance<VolumeProfile>();
+        var bloom = prof.Add<Bloom>(true); bloom.threshold.value = 1f; bloom.intensity.value = 1.2f;
+        prof.Add<Tonemapping>(true).mode.value = TonemappingMode.ACES;
+        vol.sharedProfile = prof;
+
+        // эффект: искры-удар на слое VFX + вспышка света
+        var fx = new GameObject("HitSparks"); fx.layer = vfx; fx.transform.position = new Vector3(0.6f, 1.2f, 0.3f);
+        var ps = fx.AddComponent<ParticleSystem>(); ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+        var main = ps.main; main.playOnAwake = false; main.duration = 0.3f; main.loop = false;
+        main.startLifetime = new ParticleSystem.MinMaxCurve(0.15f, 0.4f); main.startSpeed = new ParticleSystem.MinMaxCurve(4f, 9f);
+        main.startSize = new ParticleSystem.MinMaxCurve(0.12f, 0.3f); main.startColor = new Color(4f, 1.6f, 0.4f);
+        var em = ps.emission; em.rateOverTime = 0; em.SetBursts(new[] { new ParticleSystem.Burst(0f, 60) });
+        var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Sphere; sh.radius = 0.1f;
+        fx.GetComponent<ParticleSystemRenderer>().material = Additive();
+        var flash = new GameObject("Flash").AddComponent<Light>(); flash.gameObject.layer = vfx; flash.type = LightType.Point;
+        flash.transform.position = fx.transform.position; flash.range = 4; flash.color = new Color(1f, 0.6f, 0.3f); flash.intensity = 0;
+
+        var cap = VfxCapture.Begin(cam, new VfxCapture.Settings
+        {
+            outDir = System.IO.Path.Combine(System.Environment.GetEnvironmentVariable("VFX_OUT") ?? "VfxShots", "slash"),
+            width = 640, height = 360, slow = 4, seconds = 0.8f,
+            vfxLayers = 1 << vfx, heroLayers = 1 << hero,
+        });
+        yield return new WaitForSeconds(0.1f);   // 0.1 с игры до удара - кадры «до»
+        ps.Play();
+        float t = 0;
+        while (!cap.Done)
+        {
+            t += Time.deltaTime;
+            flash.intensity = Mathf.Max(0, 6f * (1f - t / 0.08f)); // вспышка 0.08 с
+            yield return null;
+        }
+        Assert.That(cap.Frame, Is.GreaterThan(100));
+        // плохой случай: яркий шар закрывает героя 0.5 с
+        var ball = GameObject.CreatePrimitive(PrimitiveType.Sphere); ball.layer = vfx;
+        ball.transform.position = new Vector3(0, 1, 0); ball.transform.localScale = Vector3.one * 2.6f;
+        Object.Destroy(ball.GetComponent<Collider>()); ball.GetComponent<Renderer>().material = Additive();
+        ball.GetComponent<Renderer>().material.SetColor("_BaseColor", new Color(2f, 0.5f, 0.1f, 0.9f));
+        ball.SetActive(false);
+        var cap2 = VfxCapture.Begin(cam, new VfxCapture.Settings
+        {
+            outDir = System.IO.Path.Combine(System.Environment.GetEnvironmentVariable("VFX_OUT") ?? "VfxShots", "bad"),
+            width = 640, height = 360, slow = 1, seconds = 1f, vfxLayers = 1 << vfx, heroLayers = 1 << hero,
+        });
+        yield return new WaitForSeconds(0.1f);
+        ball.SetActive(true);
+        yield return new WaitForSeconds(0.5f);
+        ball.SetActive(false);
+        while (!cap2.Done) yield return null;
+    }
+}

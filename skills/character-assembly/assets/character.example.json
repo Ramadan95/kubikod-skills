@@ -1,0 +1,28 @@
+{
+  "name": "ranger",
+  "height": 1.8,
+  "brief": "Следопыт в коротком плаще. Камера в три четверти, испытания — шаг и подъём руки.",
+  "packages": {
+    "base": "body-parts/manifest.json",
+    "kit": "outfit/manifest.json"
+  },
+  "parts": [
+    {
+      "name": "body",
+      "role": "body",
+      "headless": false,
+      "package": "base",
+      "fit": "registered"
+    },
+    {
+      "name": "cloak",
+      "role": "drape",
+      "package": "kit",
+      "fit": "anatomy",
+      "top": "neck",
+      "hem": "mid_shin",
+      "width": 1.4,
+      "from_back": true
+    }
+  ]
+}

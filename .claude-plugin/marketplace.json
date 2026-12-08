@@ -1,0 +1,31 @@
+{
+  "name": "kubikod-skills",
+  "owner": {
+    "name": "Куб и Код"
+  },
+  "metadata": {
+    "description": "Навыки ИИ-агента для разработки игры на Unity и Blender по 6 этапам: герой, враги, локация, анимации и бой, интерфейс-эффекты-звук, босс и игра целиком.",
+    "version": "1.0.0"
+  },
+  "plugins": [
+    {
+      "name": "kubikod-game-skills",
+      "source": "./",
+      "description": "Навыки ИИ-агента для разработки игры на Unity и Blender по 6 этапам: герой, враги, локация, анимации и бой, интерфейс-эффекты-звук, босс и игра целиком.",
+      "version": "1.0.0",
+      "category": "development",
+      "keywords": [
+        "gamedev",
+        "unity",
+        "blender",
+        "arpg",
+        "3d-character",
+        "animation",
+        "vfx",
+        "audio",
+        "ui",
+        "russian"
+      ]
+    }
+  ]
+}
